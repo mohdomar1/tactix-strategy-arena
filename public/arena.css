@@ -191,3 +191,597 @@ footer a:hover {color:var(--text);text-decoration:underline}
 .train-layout .panel .controls+p:not(:empty),.controls+p[role=status]:not(:empty) {padding-top:.85rem}
 .panel p:empty {display:none}
 .no-motion *, .no-motion *:before,.no-motion *:after {animation:none!important;transition:none!important;scroll-behavior:auto!important}
+
+/* ========================================
+   TACTIX — PREMIUM MATCH RESULT MODAL
+   ======================================== */
+
+.match-result-modal {
+  --result-color: var(--accent);
+  --result-x: #22d3ee;
+  --result-o: #fb7185;
+
+  box-sizing: border-box;
+  width: min(94vw, 480px);
+  max-height: 90vh;
+  max-height: 90dvh;
+  margin: auto;
+  padding: 1.25rem;
+
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  border: 1px solid var(--line);
+  border-radius: 18px;
+
+  background: var(--surface);
+  color: var(--text);
+
+  box-shadow: 0 24px 90px #0008;
+}
+
+/* Result-specific colors */
+
+.match-result-modal[data-result="victory"] {
+  --result-color: var(--accent);
+}
+
+.match-result-modal[data-result="defeat"] {
+  --result-color: #e85d75;
+}
+
+.match-result-modal[data-result="draw"] {
+  --result-color: var(--muted);
+}
+
+.match-result-modal[data-result="local-win"] {
+  --result-color: var(--accent);
+}
+
+/* Entrance animation */
+
+.match-result-modal[open] {
+  animation: result-modal-enter 220ms ease-out both;
+}
+
+.match-result-modal::backdrop {
+  background: #050b12cc;
+  backdrop-filter: blur(5px);
+}
+
+@keyframes result-modal-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Header */
+
+.match-result-modal .result-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+
+  color: var(--muted);
+  font: 650 0.72rem/1.4 var(--mono);
+  letter-spacing: 0.09em;
+}
+
+.match-result-modal .result-close {
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  flex-shrink: 0;
+
+  font-size: 1.4rem;
+  line-height: 1;
+
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+
+.match-result-modal .result-close:hover {
+  color: var(--text);
+  background: var(--raised);
+}
+
+/* Outcome hero */
+
+.match-result-modal .result-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+
+  padding: 1rem 0 1.25rem;
+  text-align: center;
+}
+
+.match-result-modal .result-emblem {
+  display: grid;
+  place-items: center;
+
+  width: 76px;
+  height: 76px;
+  margin-bottom: 0.2rem;
+
+  border: 2px solid var(--result-color);
+  border-radius: 50%;
+
+  background: color-mix(
+    in srgb,
+    var(--result-color) 9%,
+    transparent
+  );
+
+  box-shadow: 0 0 25px
+    color-mix(
+      in srgb,
+      var(--result-color) 12%,
+      transparent
+    );
+
+  color: var(--result-color);
+  font-size: 2.8rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.match-result-modal .result-hero h2 {
+  margin: 0;
+
+  color: var(--result-color);
+  font-size: clamp(2rem, 7vw, 3rem);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.match-result-modal .result-hero p {
+  margin: 0.15rem 0;
+
+  font-size: 0.98rem;
+  font-weight: 650;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.match-result-modal .result-reason {
+  padding: 0.35rem 0.75rem;
+
+  border: 1px solid var(--line);
+  border-radius: 999px;
+
+  background: var(--raised);
+  color: var(--result-color);
+
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+
+.match-result-modal .result-mode {
+  margin-top: 0.2rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+/* Player comparison */
+
+.match-result-modal .result-players {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1fr) auto minmax(0, 1fr);
+
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+}
+
+.match-result-modal .result-player {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+
+  min-width: 0;
+  min-height: 105px;
+  padding: 0.7rem 0.4rem;
+
+  border: 1px solid var(--line);
+  border-radius: 10px;
+
+  background: var(--raised);
+  text-align: center;
+}
+
+.match-result-modal .result-player-winner {
+  border-color: var(--result-color);
+}
+
+.match-result-modal .result-symbol {
+  font-size: 1.9rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.match-result-modal .result-player strong {
+  max-width: 100%;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.match-result-modal .result-player small {
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+
+.match-result-modal .result-player-winner small {
+  color: var(--result-color);
+  font-weight: 700;
+}
+
+.match-result-modal .result-versus {
+  color: var(--muted);
+  font: 650 0.75rem/1 var(--mono);
+}
+
+.match-result-modal .result-symbol.x,
+.match-result-modal .result-territory-stats .x {
+  color: var(--result-x);
+}
+
+.match-result-modal .result-symbol.o,
+.match-result-modal .result-territory-stats .o {
+  color: var(--result-o);
+}
+
+/* Match statistics */
+
+.match-result-modal .result-statistics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
+
+  padding: 0.8rem;
+  margin-bottom: 1rem;
+
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.match-result-modal .result-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+  padding: 0.15rem;
+}
+
+.match-result-modal .result-stat span {
+  color: var(--muted);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.match-result-modal .result-stat strong {
+  font-size: 1.45rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+/* Territory overview */
+
+.match-result-modal .result-territory {
+  margin-bottom: 1rem;
+}
+
+.match-result-modal .result-territory h3 {
+  margin: 0 0 0.65rem;
+  font-size: 0.88rem;
+}
+
+.match-result-modal .result-territory-bar {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: 4px;
+
+  height: 10px;
+  margin-bottom: 0.7rem;
+}
+
+.match-result-modal .result-territory-cell {
+  display: block;
+  border-radius: 3px;
+  background: var(--line);
+}
+
+.match-result-modal .result-territory-cell.x {
+  background: var(--result-x);
+}
+
+.match-result-modal .result-territory-cell.o {
+  background: var(--result-o);
+}
+
+.match-result-modal .result-territory-cell.drawn {
+  background: var(--muted);
+}
+
+.match-result-modal .result-territory-cell.unfinished {
+  background: var(--line);
+}
+
+.match-result-modal .result-territory-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.35rem;
+  text-align: center;
+}
+
+.match-result-modal .result-territory-stats div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.match-result-modal .result-territory-stats strong {
+  font-size: 1.25rem;
+  font-weight: 750;
+}
+
+.match-result-modal .result-territory-stats span {
+  font-size: 0.7rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* Action buttons */
+
+.match-result-modal .result-actions {
+  display: grid;
+  gap: 0.55rem;
+
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.match-result-modal .result-actions button {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 8px;
+}
+
+.match-result-modal .result-actions .primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+.match-result-modal .result-actions .result-menu {
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+
+.match-result-modal .result-menu:hover {
+  background: var(--raised);
+  color: var(--text);
+}
+
+/* Keyboard accessibility */
+
+.match-result-modal button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* Mobile responsiveness */
+
+@media (max-width: 480px) {
+  .match-result-modal {
+    padding: 0.9rem;
+    border-radius: 14px;
+  }
+
+  .match-result-modal .result-hero {
+    padding: 0.8rem 0 1rem;
+  }
+
+  .match-result-modal .result-emblem {
+    width: 62px;
+    height: 62px;
+    font-size: 2.2rem;
+  }
+
+  .match-result-modal .result-player {
+    min-height: 90px;
+  }
+
+  .match-result-modal .result-statistics {
+    padding: 0.65rem;
+    gap: 0.5rem;
+  }
+
+  .match-result-modal .result-territory-stats span {
+    font-size: 0.65rem;
+  }
+}
+
+/* Respect system motion preferences */
+
+@media (prefers-reduced-motion: reduce) {
+  .match-result-modal[open] {
+    animation: none;
+  }
+}
+
+/* ========================================
+   TACTIX — COMPACT RESULT MODAL LAYOUT
+   ======================================== */
+
+.match-result-modal {
+  width: min(94vw, 560px);
+  max-height: 94vh;
+  max-height: 94dvh;
+  padding: 1rem;
+  scrollbar-width: thin;
+}
+
+/* Compact outcome section */
+
+.match-result-modal .result-hero {
+  gap: 0.3rem;
+  padding: 0.5rem 0 0.85rem;
+}
+
+.match-result-modal .result-emblem {
+  width: 56px;
+  height: 56px;
+  margin-bottom: 0;
+  font-size: 2rem;
+}
+
+.match-result-modal .result-hero h2 {
+  font-size: clamp(1.8rem, 6vw, 2.5rem);
+}
+
+.match-result-modal .result-hero p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.match-result-modal .result-reason {
+  padding: 0.25rem 0.6rem;
+}
+
+.match-result-modal .result-mode {
+  margin-top: 0;
+}
+
+/* Compact player comparison */
+
+.match-result-modal .result-players {
+  margin-bottom: 0.65rem;
+}
+
+.match-result-modal .result-player {
+  min-height: 76px;
+  padding: 0.5rem;
+  gap: 0.2rem;
+}
+
+.match-result-modal .result-symbol {
+  font-size: 1.65rem;
+}
+
+/* Compact statistics */
+
+.match-result-modal .result-statistics {
+  grid-template-columns:
+    repeat(auto-fit, minmax(90px, 1fr));
+
+  gap: 0.5rem;
+  padding: 0.65rem;
+  margin-bottom: 0.65rem;
+}
+
+.match-result-modal .result-stat {
+  gap: 0.2rem;
+  text-align: center;
+}
+
+.match-result-modal .result-stat span {
+  font-size: 0.7rem;
+}
+
+.match-result-modal .result-stat strong {
+  font-size: 1.3rem;
+}
+
+/* Compact territory overview */
+
+.match-result-modal .result-territory {
+  margin-bottom: 0.65rem;
+}
+
+.match-result-modal .result-territory h3 {
+  margin-bottom: 0.4rem;
+}
+
+.match-result-modal .result-territory-bar {
+  height: 8px;
+  margin-bottom: 0.45rem;
+}
+
+.match-result-modal .result-territory-stats {
+  gap: 0.25rem;
+}
+
+.match-result-modal .result-territory-stats div {
+  gap: 0.15rem;
+}
+
+.match-result-modal .result-territory-stats strong {
+  font-size: 1.1rem;
+}
+
+/* Accessible sticky action area */
+
+.match-result-modal .result-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+
+  padding-top: 0.65rem;
+  background: var(--surface);
+}
+
+.match-result-modal .result-actions .result-menu {
+  grid-column: 1 / -1;
+}
+
+/* Smaller mobile screens */
+
+@media (max-width: 420px) {
+  .match-result-modal {
+    width: 96vw;
+    padding: 0.75rem;
+  }
+
+  .match-result-modal .result-statistics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .match-result-modal .result-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .match-result-modal .result-player {
+    min-height: 72px;
+  }
+}
+
+/* Respect TACTIX's own animation preference */
+
+.no-motion .match-result-modal[open] {
+  animation: none;
+}

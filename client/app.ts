@@ -1,4 +1,5 @@
 import { MatchSession, type Snapshot } from "./match.js";
+import { showResultModal, closeResultModal } from "./result-modal.js";
 import { actorToAct, type Player } from "../shared/engine.js";
 import {
   board,
@@ -245,8 +246,12 @@ function controls() {
       btn("restart", "Restart", "play"),
     );
   }
-  if (ended) controls.push(btn("rematch", "Rematch", "play"));
-  else {
+  if (ended) {
+    controls.push(
+      btn("rematch", "Rematch", "play"),
+      btn("view-result", "View Result", "eye"),
+    );
+  } else {
     controls.push(btn("resign", "Resign", "flag"));
     if (!match.drawOffer)
       controls.push(btn("draw", "Offer draw", "flag", online && !match.myTurn));
@@ -281,6 +286,61 @@ function controls() {
     "</section>"
   );
 }
+
+
+function openMatchResult(): void {
+  const s = match.state;
+
+  if (!s.outcome || s.phase !== "finished") {
+    return;
+  }
+
+  if (modal.open) {
+    modal.close();
+  }
+
+  showResultModal({
+    state: s,
+    mode: match.mode,
+    players: match.players,
+    viewer: match.mode === "local" ? null : match.you,
+    history: match.history,
+
+    level:
+      match.mode === "ai"
+        ? match.level
+        : undefined,
+
+    matchTitle:
+      match.mode === "local"
+        ? "Local Two-Player"
+        : match.mode === "ai"
+          ? `${match.title === "Opening drill"
+              ? "Opening Drill"
+              : "AI Practice"} · Level ${match.level}`
+          : match.title,
+
+    onPlayAgain: () => {
+      void command("rematch").catch((error) =>
+        notify(
+          error instanceof Error
+            ? error.message
+            : "Unable to start a rematch.",
+        ),
+      );
+    },
+
+    onReviewMatch: () => {
+      // Keep the completed board visible for review.
+    },
+
+    onMainMenu: () => {
+      go("modes");
+    },
+  });
+}
+
+
 function drawArena() {
   if (match.mode === "online" && match.connection === "reconnecting") {
     root.innerHTML =
@@ -288,7 +348,7 @@ function drawArena() {
     return;
   }
   const s = match.state,
-  actor = s.phase === "finished" ? null : actorToAct(s);
+    actor = s.phase === "finished" ? null : actorToAct(s);
   const active =
     document.activeElement instanceof HTMLButtonElement &&
     document.activeElement.closest(".board")
@@ -354,20 +414,23 @@ function drawArena() {
       ) ?? candidates[0]
     )?.focus({ preventScroll: true });
   }
+
   if (!s.outcome) {
+    closeResultModal();
     seenOutcome = null;
     return;
   }
+
   const key = match.online
     ? match.online.id + "-" + s.outcome.reason
     : s.outcome;
+
   if (key !== seenOutcome) {
+    closeResultModal();
+    openMatchResult();
     seenOutcome = key;
-    dialog(status, label, [
-      { name: "Review board" },
-      { name: "Rematch", act: () => void match.rematch() },
-    ]);
   }
+
 }
 function settings() {
   root.innerHTML =
@@ -459,6 +522,9 @@ async function command(id: string) {
     case "rematch":
       await match.rematch();
       break;
+    case "view-result":
+      openMatchResult();
+      break;
     case "sync":
       await match.retryOnline();
       break;
@@ -528,6 +594,7 @@ async function render() {
   const epoch = ++routeEpoch;
   cleanup?.();
   cleanup = undefined;
+  closeResultModal();
   if (modal.open) modal.close();
   const page = route(),
     params = new URLSearchParams(location.hash.split("?")[1] || "");
