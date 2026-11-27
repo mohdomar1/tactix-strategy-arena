@@ -1,0 +1,8 @@
+node_modules/
+dist/
+dist-lib/
+.env
+data/
+.sites-runtime/
+*.tsbuildinfo
+.openai/

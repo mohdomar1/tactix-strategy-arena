@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS spectator_links (match_id TEXT PRIMARY KEY REFERENCES matches(id), token TEXT NOT NULL UNIQUE);
