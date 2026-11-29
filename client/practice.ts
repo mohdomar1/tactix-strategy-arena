@@ -14,7 +14,10 @@ import {
   lessons,
   puzzles,
 } from "../shared/training.js";
+
 import { board, boardAction, describe, esc } from "./board.js";
+import { createTrainingApi } from "./training-api.js";
+
 
 const deviceKey = "tactix.training.completed.v1";
 function deviceProgress(): Set<string> {
@@ -46,6 +49,8 @@ export function practice(
   params: URLSearchParams,
 ): () => void {
   const scope = new AbortController();
+  const trainingApi = createTrainingApi(scope.signal);
+
   const tutorial = kind === "tutorial" || kind === "learn" || kind === "how";
   const catalog = tutorial ? lessons : puzzles;
   const date = new Date();
@@ -83,47 +88,42 @@ export function practice(
     if (count)
       count.textContent = `${catalog.filter((x) => completed((tutorial ? "lesson:" : "puzzle:") + x.id)).length} of ${catalog.length} completed`;
   }
+
   async function recordCompletion() {
     const ids = isDaily ? [progressId, dailyId] : [progressId];
+
     for (const id of ids) saved.add(id);
+
     try {
       localStorage.setItem(deviceKey, JSON.stringify([...saved]));
     } catch {
       /* Storage is optional. */
     }
+
     refreshChecks();
-    try {
-      for (const id of ids) {
-        const res = await fetch("/api/training", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id }),
-          signal: scope.signal,
-        });
-        if (!res.ok) break;
-      }
-    } catch {
-      /* Guest and offline progress stays on this device. */
-    }
+
+    await trainingApi.recordCompleted(ids);
   }
+
   function render() {
     const index = catalog.indexOf(item),
       next = catalog[index + 1];
     root.innerHTML = `<header class="arena-head"><div><h1>${tutorial ? "Interactive tutorial" : isDaily ? "Daily puzzle" : "Tactical puzzles"}</h1></div>${tutorial ? '<a class="action" href="#puzzles">Puzzles</a>' : '<a class="action" href="#puzzles?daily=1">Daily puzzle</a>'}</header><div class="train-layout">${boardPanel(state, !solved && !revealed)}<aside class="rail"><section class="panel"><div class="panel-head"><h2>${esc(item.title)}</h2></div><p>${esc(item.description)}</p><div class="controls">${solved || revealed ? btn("Try again", "reset") + (next ? `<a class="action" href="${itemLink(next.id)}">Next ${tutorial ? "lesson" : "puzzle"}</a>` : '<a class="action" href="#modes">Play a match</a>') : btn(hint ? "Hide hint" : "Show hint", "hint") + btn("Show solution", "solution")}</div><p role="status">${esc(message)}</p>${hint && !solved && !revealed ? `<p>${esc(item.hint)}</p>` : ""}</section><section class="panel"><div class="panel-head"><h2>${tutorial ? "Lessons" : "Puzzle library"}</h2><small data-count></small></div><nav class="item-list" aria-label="Choose ${tutorial ? "lesson" : "puzzle"}">${catalog.map((x) => `<a href="${itemLink(x.id)}" ${x.id === item.id ? 'aria-current="page"' : ""}><span data-progress="${tutorial ? "lesson:" : "puzzle:"}${esc(x.id)}"></span>${esc(x.title)}</a>`).join("")}</nav></section></aside></div>`;
     refreshChecks();
   }
+
   render();
-  void fetch("/api/training", { cache: "no-store", signal: scope.signal })
-    .then(async (r) => {
-      if (!r.ok || scope.signal.aborted) return;
-      const data = await r.json();
-      if (!scope.signal.aborted && Array.isArray(data.completed)) {
-        for (const id of data.completed)
-          if (typeof id === "string") accountDone.add(id);
-        refreshChecks();
-      }
-    })
-    .catch(() => {});
+
+  void trainingApi.loadCompleted().then((ids) => {
+    if (scope.signal.aborted) return;
+
+    for (const id of ids) {
+      accountDone.add(id);
+    }
+
+    refreshChecks();
+  });
+
   root.addEventListener(
     "click",
     (e) => {
