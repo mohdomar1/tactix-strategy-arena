@@ -40,9 +40,12 @@ function stateLabel(s: State): string {
 }
 const btn = (label: string, command: string, disabled = false) =>
   `<button type="button" data-practice="${command}" ${disabled ? "disabled" : ""}>${esc(label)}</button>`;
+
 function boardPanel(s: State, interactive: boolean): string {
-  return `<section class="play-panel" aria-label="Position"><div class="board-wrap">${board(s, interactive)}</div><div class="board-caption"><strong>${esc(stateLabel(s))}</strong></div></section>`;
+  return `<section class="play-panel" aria-label="Position">${board(s, interactive)}<div class="board-caption"><strong>${esc(stateLabel(s))}</strong></div></section>`;
 }
+
+
 export function practice(
   root: HTMLElement,
   kind: string,
