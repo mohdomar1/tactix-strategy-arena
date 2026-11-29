@@ -342,3 +342,108 @@ test("spectator access requires a participant-created link and cannot submit act
   await call("b", url, "DELETE");
   await call(null, "/watch/" + token, "GET", undefined, 404);
 });
+
+/* BUG-004: Training API authorization regression tests */
+
+test("TB-001 guest training GET is unauthorized", async (t) => {
+  const { call } = fixture(t);
+
+  await call(
+    null,
+    "/training",
+    "GET",
+    undefined,
+    401,
+  );
+});
+
+test("TB-002 guest training POST is unauthorized", async (t) => {
+  const { call } = fixture(t);
+
+  await call(
+    null,
+    "/training",
+    "POST",
+    { id: "lesson:intro" },
+    401,
+  );
+
+  const data = await call("a", "/training");
+
+  assert.deepEqual(data.completed, []);
+});
+
+test("TB-003 authenticated user starts with empty training progress", async (t) => {
+  const { call } = fixture(t);
+
+  const data = await call("a", "/training");
+
+  assert.deepEqual(data.completed, []);
+});
+
+test("TB-004 duplicate training completion remains unique", async (t) => {
+  const { call } = fixture(t);
+
+  const id = "lesson:intro";
+
+  await call("a", "/training", "POST", { id });
+  await call("a", "/training", "POST", { id });
+
+  const data = await call("a", "/training");
+
+  assert.deepEqual(data.completed, [id]);
+});
+
+test("TB-005 training progress remains isolated between accounts", async (t) => {
+  const { call } = fixture(t);
+
+  await call("a", "/training", "POST", {
+    id: "lesson:intro",
+  });
+
+  await call("b", "/training", "POST", {
+    id: "puzzle:example",
+  });
+
+  const accountA = await call("a", "/training");
+  const accountB = await call("b", "/training");
+  const accountC = await call("c", "/training");
+
+  assert.deepEqual(accountA.completed, [
+    "lesson:intro",
+  ]);
+
+  assert.deepEqual(accountB.completed, [
+    "puzzle:example",
+  ]);
+
+  assert.deepEqual(accountC.completed, []);
+});
+
+test("TB-006 invalid training identifiers are rejected", async (t) => {
+  const { call } = fixture(t);
+
+  const invalidIds = [
+    "",
+    " ",
+    "invalid item",
+    "../invalid",
+    "a".repeat(81),
+    123,
+    null,
+  ];
+
+  for (const id of invalidIds) {
+    await call(
+      "a",
+      "/training",
+      "POST",
+      { id },
+      400,
+    );
+  }
+
+  const data = await call("a", "/training");
+
+  assert.deepEqual(data.completed, []);
+});
