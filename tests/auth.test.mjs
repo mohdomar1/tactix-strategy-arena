@@ -15,6 +15,7 @@ async function setup(t, realService = false) {
   await writeFile(schema, "CREATE TABLE test_entries(id INTEGER PRIMARY KEY);");
   await writeFile(join(dir, "index.html"), "<title>TACTIX</title>");
   const options = {
+    databaseBackend: "sqlite",
     staticRoot: dir,
     databasePath: join(dir, "test.sqlite"),
     publicOrigin: "",

@@ -104,32 +104,25 @@ export function applyMigration(sqlite, name, sql) {
     throw error;
   }
 }
-export function initializeDatabase(path, schemaPath) {
-  const db = createSqliteStore(path);
-  try {
-    applyMigration(
-      db.sqlite,
-      "001-game-schema",
-      readFileSync(schemaPath, "utf8"),
-    );
-    applyMigration(
-      db.sqlite,
-      "002-local-accounts",
-      `
+export function migrationDefinitions(schemaPath) {
+  return [
+    ["001-game-schema", readFileSync(schemaPath, "utf8")],
+    ["002-local-accounts", `
       CREATE TABLE local_credentials(user_id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE COLLATE NOCASE,
         salt TEXT NOT NULL,password_hash TEXT NOT NULL);
       CREATE TABLE local_sessions(digest TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES local_credentials(user_id) ON DELETE CASCADE,
         expires_at INTEGER NOT NULL);
-      CREATE INDEX local_session_expiration ON local_sessions(expires_at);`,
-    );
-    applyMigration(
-      db.sqlite,
-      "003-spectator-links",
-      readFileSync(
-        new URL("../drizzle/0001_spectators.sql", import.meta.url),
-        "utf8",
-      ),
-    );
+      CREATE INDEX local_session_expiration ON local_sessions(expires_at);`],
+    ["003-spectator-links", readFileSync(
+      new URL("../drizzle/0001_spectators.sql", import.meta.url), "utf8",
+    )],
+  ];
+}
+export function initializeDatabase(path, schemaPath) {
+  const db = createSqliteStore(path);
+  try {
+    for (const [name, sql] of migrationDefinitions(schemaPath))
+      applyMigration(db.sqlite, name, sql);
     return db;
   } catch (error) {
     db.close();
