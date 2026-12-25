@@ -1,7 +1,6 @@
-# TACTIX — optional Turso persistence (cloud integration candidate)
+# TACTIX - Cloud Persistence
 
-The released v1.2.0 source remains the baseline. This branch adds an optional
-remote datastore for the standalone Node server. It does not change game rules,
+TACTIX v1.3.0 includes optional remote Turso/libSQL persistence for the standalone Node server. It does not change game rules,
 browser storage formats, training import controls, or the hosted Sites adapter.
 
 ## Local (default)
@@ -10,7 +9,7 @@ Run Node 24.12+ and npm ci, npm run build, npm start. Use DATABASE_BACKEND=sqlit
 (or omit it), and DATABASE_PATH=data/tactix.sqlite. The local account store
 continues to use the same existing database and migration ledger.
 
-## Cloud candidate
+## Cloud deployment
 
 Create a **new, empty** Turso database on the Free plan. Keep the database URL
 and read/write token private. Do not add the token to Git, client files, chat,
@@ -31,10 +30,10 @@ uses TLS over HTTPS for the libSQL connection. It performs the same three
 versioned migrations before serving requests. Cloud startup errors do not
 silently switch to a local database.
 
-For a Render Node Web Service use npm ci && npm run build for Build Command
-and npm start for Start Command. Choose the Free instance type, select this
-feature branch for staging, and configure secrets only in the service
-dashboard. No local Docker or WSL is needed. Set health check path /auth/info
+For a Render Node Web Service use npm ci --include=dev && npm run build for Build Command
+and npm start for Start Command. Select the main branch for the public service,
+use a separate staging database for testing, and configure secrets only in
+the service dashboard. The verified deployment uses the Free instance type. No local Docker or WSL is needed. Set health check path /auth/info
 if desired (this checks HTTP availability, not continuous database readiness).
 
 This is a separate database and new accounts are required unless a carefully
@@ -62,4 +61,15 @@ performed. No local account database is uploaded by these changes.
 - Docker configuration now includes migration files and production
   dependencies, but container runtime acceptance is still pending.
 
-No public hosting or credentials were accessed while preparing this candidate.
+## Public deployment
+
+- Website: https://tactixgg.onrender.com
+- Application hosting: Render Free, Singapore.
+- Database hosting: Turso/libSQL Free, Singapore.
+- Separate staging and production databases.
+- Production deployment verified from main.
+- Database credentials are configured only on the server.
+- Rotate expiring database tokens before their expiration date.
+- Maintain private, protected database backups and periodically verify restoration.
+
+See RELEASE-v1.3.0.md for verification evidence and outstanding limitations.
