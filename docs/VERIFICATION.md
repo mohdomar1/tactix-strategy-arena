@@ -1,5 +1,7 @@
 # Feature coverage and verification
 
+For the newer source release and current test results, see [RELEASE-CANDIDATE.md](RELEASE-CANDIDATE.md). The following records the original build.
+
 The build was checked on Linux with Node 24.22.3, npm 11.19.1 and TypeScript 5.9.3. Run npm run typecheck, npm run lint and npm test to repeat the checks. TEST_RESULTS.txt contains the test names and counts.
 
 | Area | Status | Coverage and limit |

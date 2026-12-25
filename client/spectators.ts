@@ -63,6 +63,7 @@ export function watchGame(root: HTMLElement, token: string) {
         signal: stop.signal,
       });
       const data = await result.json();
+      if (stop.signal.aborted) return;
       if (!result.ok) {
         root.innerHTML =
           '<h1>Spectator view</h1><p role="status">' + esc(data.error) + "</p>";

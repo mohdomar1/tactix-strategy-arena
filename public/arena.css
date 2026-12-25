@@ -785,3 +785,84 @@ footer a:hover {color:var(--text);text-decoration:underline}
 .no-motion .match-result-modal[open] {
   animation: none;
 }
+
+/* Training Progress Manager — scoped to training pages. */
+.training-progress-manager summary {
+  cursor: pointer;
+  font-family: var(--heading);
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.training-manager-body { margin-top: .8rem; }
+.training-manager-counts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .5rem;
+  margin: .8rem 0;
+}
+.training-manager-counts > div {
+  min-width: 0;
+  padding: .6rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--raised);
+}
+.training-manager-counts dt {
+  color: var(--muted);
+  font-size: .8rem;
+  overflow-wrap: anywhere;
+}
+.training-manager-counts dd {
+  margin: .2rem 0 0;
+  font: 650 1.2rem/1.3 var(--mono);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 360px) {
+  .training-manager-counts { grid-template-columns: 1fr; }
+}
+
+.training-progress-manager [hidden] { display: none !important; }
+.training-progress-manager h3 { margin: .75rem 0 .4rem; }
+.training-progress-manager [data-import-review],
+.training-progress-manager [data-manager-recovery] {
+  border-top: 1px solid var(--line);
+  margin-top: .8rem;
+  padding-top: .6rem;
+  overflow-wrap: anywhere;
+}
+.training-record-list {
+  max-height: 18rem;
+  overflow-y: auto;
+  margin: .6rem 0;
+  display: grid;
+  gap: .4rem;
+}
+.training-record, .training-confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: .5rem;
+  padding: .5rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.training-record {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--raised);
+}
+.training-record input, .training-confirm input {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: .1rem 0 0;
+}
+.training-record:has(input:disabled) { color: var(--muted); }
+.training-recovery-entry {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: .65rem;
+}
+.training-progress-manager .controls { flex-wrap: wrap; }
+.training-progress-manager .controls button { max-width: 100%; }

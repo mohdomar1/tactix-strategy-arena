@@ -889,6 +889,18 @@ export async function handleApi(
     if (path === "/api/players" && method === "GET")
       return json(await search(db, p, url.searchParams.get("q") ?? "", n));
     if (path === "/api/training" && ["POST", "GET"].includes(method)) {
+      const expectedUser = request.headers.get(
+        "X-Training-User",
+      );
+
+      if (expectedUser !== null) {
+        check(
+          expectedUser === encodeURIComponent(userId),
+          409,
+          "Training account has changed.",
+        );
+      }
+
       if (write) {
         const b = await body(request);
         check(
