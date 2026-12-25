@@ -173,7 +173,7 @@ async function staticFile(directory, path, method) {
 /** Returns an unbound HTTP server and the D1-shaped standalone datastore. */
 export async function createLocalApplication(options = {}) {
   const originOverride = getOrigin(
-    options.publicOrigin ?? process.env.PUBLIC_ORIGIN,
+    options.publicOrigin ?? (process.env.PUBLIC_ORIGIN || process.env.RENDER_EXTERNAL_URL),
   );
   const staticRoot = resolve(
     options.staticRoot ?? resolve(root, "dist/client"),
@@ -181,12 +181,22 @@ export async function createLocalApplication(options = {}) {
   const handleApi =
     options.handleApi ??
     (await import("../dist-lib/server/service.js")).handleApi;
-  const db = initializeDatabase(
-    options.databasePath ??
-      process.env.DATABASE_PATH ??
-      resolve(root, "data/tactix.sqlite"),
-    options.schemaPath ?? resolve(root, "server/schema.sql"),
-  );
+  const backend = options.databaseBackend ?? process.env.DATABASE_BACKEND ?? "sqlite";
+  const schemaPath = options.schemaPath ?? resolve(root, "server/schema.sql");
+  if (!["sqlite", "turso"].includes(backend))
+    throw new Error("DATABASE_BACKEND must be sqlite or turso");
+  if (backend === "turso" && !originOverride.startsWith("https:"))
+    throw new Error("Cloud mode requires an explicit HTTPS PUBLIC_ORIGIN");
+  const db = options.database ?? (backend === "turso"
+    ? await (await import("./turso.mjs")).initializeTursoDatabase({
+        url: process.env.TURSO_DATABASE_URL,
+        authToken: process.env.TURSO_AUTH_TOKEN,
+        schemaPath,
+      })
+    : initializeDatabase(
+        options.databasePath ?? process.env.DATABASE_PATH ?? resolve(root, "data/tactix.sqlite"),
+        schemaPath,
+      ));
   const limit = limiter();
   const listeners = new Map();
   function subscribe(matchId, key, outgoing) {
@@ -204,16 +214,22 @@ export async function createLocalApplication(options = {}) {
     });
     outgoing.write(": connected\n\n");
     clients.add(outgoing);
-    const heartbeat = setInterval(() => {
-      if (
-        !db.sqlite
-          .prepare(
-            "SELECT 1 FROM local_sessions WHERE digest=? AND expires_at>?",
-          )
-          .get(key, Date.now())
-      )
+    let checking = false;
+    const heartbeat = setInterval(async () => {
+      if (checking || outgoing.destroyed || outgoing.writableEnded) return;
+      checking = true;
+      try {
+        const active = await db.prepare(
+          "SELECT 1 FROM local_sessions WHERE digest=? AND expires_at>?",
+        ).bind(key, Date.now()).first();
+        if (outgoing.destroyed || outgoing.writableEnded) return;
+        if (!active) outgoing.end();
+        else outgoing.write(": heartbeat\n\n");
+      } catch {
         outgoing.end();
-      else outgoing.write(": heartbeat\n\n");
+      } finally {
+        checking = false;
+      }
     }, 15000);
     outgoing.on("close", () => {
       clearInterval(heartbeat);
@@ -222,28 +238,19 @@ export async function createLocalApplication(options = {}) {
     });
   }
   let hashing = 0;
-  const revoke = (key) => {
+  const revoke = async (key) => {
     if (key)
-      db.sqlite.prepare("DELETE FROM local_sessions WHERE digest=?").run(key);
+      await db.prepare("DELETE FROM local_sessions WHERE digest=?").bind(key).run();
   };
-  function begin(userId, oldKey, secure, status) {
+  async function begin(userId, oldKey, secure, status) {
     const token = randomBytes(32).toString("base64url");
-    db.sqlite.exec("BEGIN IMMEDIATE");
-    try {
-      revoke(oldKey);
-      db.sqlite
-        .prepare("DELETE FROM local_sessions WHERE expires_at<=?")
-        .run(Date.now());
-      db.sqlite
-        .prepare(
-          "INSERT INTO local_sessions(digest,user_id,expires_at) VALUES(?,?,?)",
-        )
-        .run(hashToken(token), userId, Date.now() + ttl);
-      db.sqlite.exec("COMMIT");
-    } catch (e) {
-      db.sqlite.exec("ROLLBACK");
-      throw e;
-    }
+    const now = Date.now();
+    await db.batch([
+      ...(oldKey ? [db.prepare("DELETE FROM local_sessions WHERE digest=?").bind(oldKey)] : []),
+      db.prepare("DELETE FROM local_sessions WHERE expires_at<=?").bind(now),
+      db.prepare("INSERT INTO local_sessions(digest,user_id,expires_at) VALUES(?,?,?)")
+        .bind(hashToken(token), userId, now + ttl),
+    ]);
     return reply({ provider: "local", userId }, status, {
       "Set-Cookie": cookie(token, ttl / 1000, secure),
     });
@@ -254,7 +261,7 @@ export async function createLocalApplication(options = {}) {
     if (req.method !== "POST")
       return reply({ error: "Method not allowed." }, 405);
     if (path === "/auth/logout") {
-      revoke(key);
+      await revoke(key);
       return reply({ provider: "local", userId: null }, 200, {
         "Set-Cookie": cookie("", 0, secure),
       });
@@ -295,11 +302,11 @@ export async function createLocalApplication(options = {}) {
     hashing++;
     try {
       const registering = path === "/auth/register";
-      const row = db.sqlite
+      const row = await db
         .prepare(
           "SELECT user_id,salt,password_hash FROM local_credentials WHERE username=?",
         )
-        .get(username);
+        .bind(username).first();
       const salt = registering
         ? randomBytes(16)
         : Buffer.from(row?.salt ?? "696449ea66937eb785904fcaaddd00f0", "hex");
@@ -311,21 +318,21 @@ export async function createLocalApplication(options = {}) {
       });
       if (registering) {
         const id = randomUUID();
-        const info = db.sqlite
+        const info = await db
           .prepare(
             "INSERT INTO local_credentials(user_id,username,salt,password_hash) VALUES(?,?,?,?) ON CONFLICT(username) DO NOTHING",
           )
-          .run(id, username, salt.toString("hex"), hash.toString("hex"));
-        if (!info.changes)
+          .bind(id, username, salt.toString("hex"), hash.toString("hex")).run();
+        if (!info.meta.changes)
           return reply({ error: "That username is unavailable." }, 409);
-        return begin(id, key, secure, 201);
+        return await begin(id, key, secure, 201);
       }
       const valid = timingSafeEqual(
         hash,
         row ? Buffer.from(row.password_hash, "hex") : Buffer.alloc(64),
       );
       return valid && row
-        ? begin(row.user_id, key, secure, 200)
+        ? await begin(row.user_id, key, secure, 200)
         : reply({ error: "Incorrect username or password." }, 401);
     } finally {
       hashing--;
@@ -354,25 +361,21 @@ export async function createLocalApplication(options = {}) {
         if (dynamic) {
           checkOrigin(req, origin);
           const key = sessionKey(req);
-          const userId =
-            (key &&
-              db.sqlite
-                .prepare(
-                  "SELECT user_id FROM local_sessions WHERE digest=? AND expires_at>?",
-                )
-                .get(key, Date.now())?.user_id) ||
-            null;
+          const session = key ? await db.prepare(
+            "SELECT user_id FROM local_sessions WHERE digest=? AND expires_at>?",
+          ).bind(key, Date.now()).first() : null;
+          const userId = session?.user_id ?? null;
           const stream = url.pathname.match(
             /^\/api\/matches\/([\w-]+)\/stream$/,
           );
           if (stream && req.method === "GET") {
             if (!userId)
               throw new HttpError(401, "Sign in to follow this match.");
-            const member = db.sqlite
+            const member = await db
               .prepare(
                 "SELECT 1 FROM matches m JOIN profiles p ON p.id IN (m.x,m.o) WHERE m.id=? AND p.principal=?",
               )
-              .get(stream[1], userId);
+              .bind(stream[1], userId).first();
             if (!member)
               throw new HttpError(404, "Match unavailable to this account.");
             subscribe(stream[1], key, outgoing);

@@ -14,7 +14,9 @@ RUN npm run build
 FROM node:24-bookworm-slim
 WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 DATABASE_PATH=/app/data/tactix.sqlite
-COPY --from=build /app/package.json ./package.json
+COPY --from=build /app/package.json /app/package-lock.json ./
+RUN npm ci --omit=dev
+COPY --from=build /app/drizzle ./drizzle
 COPY --from=build /app/server ./server
 COPY --from=build /app/dist-lib ./dist-lib
 COPY --from=build /app/dist/client ./dist/client

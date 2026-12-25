@@ -353,7 +353,7 @@ if __name__ == "__main__":
         sock.close()
         base = f"http://127.0.0.1:{port}"
         env = {**os.environ, "DATABASE_PATH": str(Path(folder) / "test.sqlite"),
-               "PUBLIC_ORIGIN": base}
+               "PUBLIC_ORIGIN": base, "DATABASE_BACKEND": "sqlite"}
         proc = subprocess.Popen(["node", "server/local.mjs", "--port", str(port)],
                                 cwd=ROOT, env=env, stdout=subprocess.DEVNULL)
         try:

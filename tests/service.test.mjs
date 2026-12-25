@@ -1,14 +1,21 @@
-import { test } from "node:test";
+import { test as nodeTest } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createSqliteStore } from "../server/sqlite.mjs";
+import { createClient } from "@libsql/client";
+import { initializeTursoDatabase } from "../server/turso.mjs";
 import { handleApi } from "../dist-lib/server/service.js";
 
-function fixture(t) {
-  const db = createSqliteStore(":memory:");
-  db.sqlite.exec(
-    readFileSync(new URL("../server/schema.sql", import.meta.url), "utf8"),
-  );
+function test(name, fn) {
+  nodeTest(name, fn);
+  nodeTest("libSQL: " + name, fn);
+}
+async function fixture(t) {
+  const schemaPath = new URL("../server/schema.sql", import.meta.url);
+  const db = t.name.startsWith("libSQL: ")
+    ? await initializeTursoDatabase({ client: createClient({ url: "file::memory:" }), schemaPath })
+    : createSqliteStore(":memory:");
+  if (db.sqlite) db.sqlite.exec(readFileSync(schemaPath, "utf8"));
   t.after(() => db.close());
   async function call(
   user,
@@ -55,7 +62,7 @@ function fixture(t) {
 }
 
 test("account identity, authorization, profile preference merge and training progress", async (t) => {
-  const { call } = fixture(t);
+  const { call } = await fixture(t);
   assert.equal((await call(null, "/me")).profile, null);
   await call(null, "/rooms", "POST", { minutes: 3 }, 401);
   const p = (await call("a", "/me")).profile;
@@ -78,7 +85,7 @@ test("account identity, authorization, profile preference merge and training pro
   assert.deepEqual((await call("b", "/training")).completed, []);
 });
 test("private join, nonmember, forged outcome, wrong seat, stale and concurrent marks", async (t) => {
-  const { call, match, play } = fixture(t);
+  const { call, match, play } = await fixture(t);
   const m = await match();
   await call("c", "/rooms/join", "POST", { code: m.code }, 409);
   await call("c", "/matches/" + m.id, "GET", null, 404);
@@ -133,7 +140,7 @@ test("private join, nonmember, forged outcome, wrong seat, stale and concurrent 
   assert.equal(final.events.filter((e) => e.type === "mark").length, 2);
 });
 test("positional control belongs to the board owner and clocks use that actor", async (t) => {
-  const { call, match, play } = fixture(t);
+  const { call, match, play } = await fixture(t);
   let n = Date.now();
   const original = Date.now;
   Date.now = () => n;
@@ -179,7 +186,7 @@ test("positional control belongs to the board owner and clocks use that actor", 
   assert.equal((await call("b", "/matches/" + m.id)).state.forcedBoard, 4);
 });
 test("draw eligibility, cooldown, reaction limits, rematch voting and finished shared replay", async (t) => {
-  const { call, match, play } = fixture(t);
+  const { call, match, play } = await fixture(t);
   let m = await match(0);
   await call("a", "/matches/" + m.id + "/share", "POST", {}, 409);
   m = await play("a", m, "react", { reaction: "Nice move" });
@@ -209,7 +216,7 @@ test("draw eligibility, cooldown, reaction limits, rematch voting and finished s
   assert.equal((await call("b", "/me")).profile.xp, 15);
 });
 test("ranked and casual queues require real opponents, cancellation, seasonal Elo and one settlement", async (t) => {
-  const { call, play, db } = fixture(t);
+  const { call, play, db } = await fixture(t);
   await call("a", "/queue", "POST", { mode: "ranked", minutes: 0 }, 400);
   assert.equal(
     (await call("a", "/queue", "POST", { mode: "casual", minutes: 3 })).waiting,
@@ -233,9 +240,7 @@ test("ranked and casual queues require real opponents, cancellation, seasonal El
     call("a", "/matches/" + m.id + "/actions", "POST", b),
   ]);
   assert.equal(
-    db.sqlite
-      .prepare("SELECT count(*) n FROM events WHERE match_id=?")
-      .get(m.id).n,
+    await db.prepare("SELECT count(*) n FROM events WHERE match_id=?").bind(m.id).first("n"),
     1,
   );
   const a = (await call("a", "/me")).profile,
@@ -258,7 +263,7 @@ test("ranked and casual queues require real opponents, cancellation, seasonal El
   assert.equal((await call(null, "/leaderboard")).players.length, 2);
 });
 test("server deadlines survive reconnect, stale queues expire and rooms expire", async (t) => {
-  const { call, match, play } = fixture(t);
+  const { call, match, play } = await fixture(t);
   let now = Date.now();
   const original = Date.now;
   Date.now = () => now;
@@ -290,7 +295,7 @@ test("server deadlines survive reconnect, stale queues expire and rooms expire",
   await call("b", "/rooms/join", "POST", { code: room.code }, 410);
 });
 test("social privacy, accepted friend challenges, incoming request control, block and report", async (t) => {
-  const { call } = fixture(t);
+  const { call } = await fixture(t);
   const a = (await call("a", "/me", "PATCH", { name: "Atlas" })).profile,
     b = (await call("b", "/me", "PATCH", { name: "Nyx" })).profile;
   assert.equal((await call("a", "/players?q=Ny")).players[0].id, b.id);
@@ -327,13 +332,8 @@ test("social privacy, accepted friend challenges, incoming request control, bloc
 });
 
 test("spectator access requires a participant-created link and cannot submit actions", async (t) => {
-  const { db, call, match } = fixture(t);
-  db.sqlite.exec(
-    readFileSync(
-      new URL("../drizzle/0001_spectators.sql", import.meta.url),
-      "utf8",
-    ),
-  );
+  const { db, call, match } = await fixture(t);
+  await db.prepare(readFileSync(new URL("../drizzle/0001_spectators.sql", import.meta.url), "utf8")).run();
   const m = await match(0),
     url = "/matches/" + m.id + "/spectators";
   await call("outsider", url, "POST", {}, 404);
@@ -356,7 +356,7 @@ test("spectator access requires a participant-created link and cannot submit act
 /* BUG-004: Training API authorization regression tests */
 
 test("TB-001 guest training GET is unauthorized", async (t) => {
-  const { call } = fixture(t);
+  const { call } = await fixture(t);
 
   await call(
     null,
@@ -368,7 +368,7 @@ test("TB-001 guest training GET is unauthorized", async (t) => {
 });
 
 test("TB-002 guest training POST is unauthorized", async (t) => {
-  const { call } = fixture(t);
+  const { call } = await fixture(t);
 
   await call(
     null,
@@ -384,7 +384,7 @@ test("TB-002 guest training POST is unauthorized", async (t) => {
 });
 
 test("TB-003 authenticated user starts with empty training progress", async (t) => {
-  const { call } = fixture(t);
+  const { call } = await fixture(t);
 
   const data = await call("a", "/training");
 
@@ -392,7 +392,7 @@ test("TB-003 authenticated user starts with empty training progress", async (t) 
 });
 
 test("TB-004 duplicate training completion remains unique", async (t) => {
-  const { call } = fixture(t);
+  const { call } = await fixture(t);
 
   const id = "lesson:intro";
 
@@ -405,7 +405,7 @@ test("TB-004 duplicate training completion remains unique", async (t) => {
 });
 
 test("TB-005 training progress remains isolated between accounts", async (t) => {
-  const { call } = fixture(t);
+  const { call } = await fixture(t);
 
   await call("a", "/training", "POST", {
     id: "lesson:intro",
@@ -431,7 +431,7 @@ test("TB-005 training progress remains isolated between accounts", async (t) => 
 });
 
 test("TB-006 invalid training identifiers are rejected", async (t) => {
-  const { call } = fixture(t);
+  const { call } = await fixture(t);
 
   const invalidIds = [
     "",
@@ -469,7 +469,7 @@ function trainingAccountHeader(userId) {
 }
 
 test("TB-007 matching account header allows training GET", async (t) => {
-  const { call } = fixture(t);
+  const { call } = await fixture(t);
 
   await call("a", "/training", "POST", {
     id: "lesson:opening",
@@ -490,7 +490,7 @@ test("TB-007 matching account header allows training GET", async (t) => {
 });
 
 test("TB-008 matching account header allows training POST", async (t) => {
-  const { call } = fixture(t);
+  const { call } = await fixture(t);
 
   const data = await call(
     "a",
@@ -512,7 +512,7 @@ test("TB-008 matching account header allows training POST", async (t) => {
 });
 
 test("TB-009 mismatched account header rejects training GET", async (t) => {
-  const { call } = fixture(t);
+  const { call } = await fixture(t);
 
   await call("b", "/training", "POST", {
     id: "lesson:claim",
@@ -536,7 +536,7 @@ test("TB-009 mismatched account header rejects training GET", async (t) => {
 });
 
 test("TB-010 mismatched account header rejects training POST", async (t) => {
-  const { call } = fixture(t);
+  const { call } = await fixture(t);
 
   const data = await call(
     "b",
@@ -564,7 +564,7 @@ test("TB-010 mismatched account header rejects training POST", async (t) => {
 });
 
 test("TB-011 rejected POST preserves both accounts' progress", async (t) => {
-  const { call } = fixture(t);
+  const { call } = await fixture(t);
 
   await call("a", "/training", "POST", {
     id: "lesson:opening",
@@ -595,7 +595,7 @@ test("TB-011 rejected POST preserves both accounts' progress", async (t) => {
 });
 
 test("TB-012 guest GET remains unauthorized with account header", async (t) => {
-  const { call } = fixture(t);
+  const { call } = await fixture(t);
 
   const data = await call(
     null,
@@ -610,7 +610,7 @@ test("TB-012 guest GET remains unauthorized with account header", async (t) => {
 });
 
 test("TB-013 guest POST remains unauthorized with account header", async (t) => {
-  const { call } = fixture(t);
+  const { call } = await fixture(t);
 
   await call(
     null,
@@ -628,7 +628,7 @@ test("TB-013 guest POST remains unauthorized with account header", async (t) => 
 });
 
 test("TB-014 legacy GET without account header remains compatible", async (t) => {
-  const { call } = fixture(t);
+  const { call } = await fixture(t);
 
   await call("a", "/training", "POST", {
     id: "lesson:opening",
@@ -642,7 +642,7 @@ test("TB-014 legacy GET without account header remains compatible", async (t) =>
 });
 
 test("TB-015 legacy POST without account header remains compatible", async (t) => {
-  const { call } = fixture(t);
+  const { call } = await fixture(t);
 
   const data = await call(
     "a",
@@ -657,7 +657,7 @@ test("TB-015 legacy POST without account header remains compatible", async (t) =
 });
 
 test("TB-016 empty account header is rejected", async (t) => {
-  const { call } = fixture(t);
+  const { call } = await fixture(t);
 
   const headers = {
     "X-Training-User": "",
@@ -688,7 +688,7 @@ test("TB-016 empty account header is rejected", async (t) => {
 });
 
 test("TB-017 accepts a correctly encoded account identifier", async (t) => {
-  const { call } = fixture(t);
+  const { call } = await fixture(t);
 
   const user = "account:a/b@example.com";
 
@@ -727,7 +727,7 @@ test("TB-017 accepts a correctly encoded account identifier", async (t) => {
 });
 
 test("TB-018 stale Account A request cannot modify Account B progress", async (t) => {
-  const { call } = fixture(t);
+  const { call } = await fixture(t);
 
   const pendingHeaders = trainingAccountHeader("a");
 

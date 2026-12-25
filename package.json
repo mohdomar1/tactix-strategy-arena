@@ -19,5 +19,8 @@
     "esbuild": "0.25.12",
     "eslint": "9.39.1",
     "typescript": "5.9.3"
+  },
+  "dependencies": {
+    "@libsql/client": "0.18.0"
   }
 }
