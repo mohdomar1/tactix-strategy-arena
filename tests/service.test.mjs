@@ -10,8 +10,18 @@ function fixture(t) {
     readFileSync(new URL("../server/schema.sql", import.meta.url), "utf8"),
   );
   t.after(() => db.close());
-  async function call(user, path, method = "GET", b, expected = 200) {
-    const headers = b ? { "Content-Type": "application/json" } : {};
+  async function call(
+  user,
+  path,
+  method = "GET",
+  b,
+  expected = 200,
+  extraHeaders = {},
+) {
+  const headers = {
+    ...(b ? { "Content-Type": "application/json" } : {}),
+    ...extraHeaders,
+  };
     const response = await handleApi(
       new Request("https://arena.test/api" + path, {
         method,
@@ -446,4 +456,340 @@ test("TB-006 invalid training identifiers are rejected", async (t) => {
   const data = await call("a", "/training");
 
   assert.deepEqual(data.completed, []);
+});
+
+// ============================================================
+// Training account binding — TB-007 to TB-018
+// ============================================================
+
+function trainingAccountHeader(userId) {
+  return {
+    "X-Training-User": encodeURIComponent(userId),
+  };
+}
+
+test("TB-007 matching account header allows training GET", async (t) => {
+  const { call } = fixture(t);
+
+  await call("a", "/training", "POST", {
+    id: "lesson:opening",
+  });
+
+  const data = await call(
+    "a",
+    "/training",
+    "GET",
+    undefined,
+    200,
+    trainingAccountHeader("a"),
+  );
+
+  assert.deepEqual(data.completed, [
+    "lesson:opening",
+  ]);
+});
+
+test("TB-008 matching account header allows training POST", async (t) => {
+  const { call } = fixture(t);
+
+  const data = await call(
+    "a",
+    "/training",
+    "POST",
+    { id: "lesson:redirect" },
+    200,
+    trainingAccountHeader("a"),
+  );
+
+  assert.deepEqual(data.completed, [
+    "lesson:redirect",
+  ]);
+
+  assert.deepEqual(
+    (await call("b", "/training")).completed,
+    [],
+  );
+});
+
+test("TB-009 mismatched account header rejects training GET", async (t) => {
+  const { call } = fixture(t);
+
+  await call("b", "/training", "POST", {
+    id: "lesson:claim",
+  });
+
+  const data = await call(
+    "b",
+    "/training",
+    "GET",
+    undefined,
+    409,
+    trainingAccountHeader("a"),
+  );
+
+  assert.equal(
+    data.error,
+    "Training account has changed.",
+  );
+
+  assert.equal("completed" in data, false);
+});
+
+test("TB-010 mismatched account header rejects training POST", async (t) => {
+  const { call } = fixture(t);
+
+  const data = await call(
+    "b",
+    "/training",
+    "POST",
+    { id: "lesson:opening" },
+    409,
+    trainingAccountHeader("a"),
+  );
+
+  assert.equal(
+    data.error,
+    "Training account has changed.",
+  );
+
+  assert.deepEqual(
+    (await call("a", "/training")).completed,
+    [],
+  );
+
+  assert.deepEqual(
+    (await call("b", "/training")).completed,
+    [],
+  );
+});
+
+test("TB-011 rejected POST preserves both accounts' progress", async (t) => {
+  const { call } = fixture(t);
+
+  await call("a", "/training", "POST", {
+    id: "lesson:opening",
+  });
+
+  await call("b", "/training", "POST", {
+    id: "lesson:redirect",
+  });
+
+  await call(
+    "b",
+    "/training",
+    "POST",
+    { id: "lesson:claim" },
+    409,
+    trainingAccountHeader("a"),
+  );
+
+  assert.deepEqual(
+    (await call("a", "/training")).completed,
+    ["lesson:opening"],
+  );
+
+  assert.deepEqual(
+    (await call("b", "/training")).completed,
+    ["lesson:redirect"],
+  );
+});
+
+test("TB-012 guest GET remains unauthorized with account header", async (t) => {
+  const { call } = fixture(t);
+
+  const data = await call(
+    null,
+    "/training",
+    "GET",
+    undefined,
+    401,
+    trainingAccountHeader("a"),
+  );
+
+  assert.equal("completed" in data, false);
+});
+
+test("TB-013 guest POST remains unauthorized with account header", async (t) => {
+  const { call } = fixture(t);
+
+  await call(
+    null,
+    "/training",
+    "POST",
+    { id: "lesson:opening" },
+    401,
+    trainingAccountHeader("a"),
+  );
+
+  assert.deepEqual(
+    (await call("a", "/training")).completed,
+    [],
+  );
+});
+
+test("TB-014 legacy GET without account header remains compatible", async (t) => {
+  const { call } = fixture(t);
+
+  await call("a", "/training", "POST", {
+    id: "lesson:opening",
+  });
+
+  const data = await call("a", "/training");
+
+  assert.deepEqual(data.completed, [
+    "lesson:opening",
+  ]);
+});
+
+test("TB-015 legacy POST without account header remains compatible", async (t) => {
+  const { call } = fixture(t);
+
+  const data = await call(
+    "a",
+    "/training",
+    "POST",
+    { id: "lesson:opening" },
+  );
+
+  assert.deepEqual(data.completed, [
+    "lesson:opening",
+  ]);
+});
+
+test("TB-016 empty account header is rejected", async (t) => {
+  const { call } = fixture(t);
+
+  const headers = {
+    "X-Training-User": "",
+  };
+
+  await call(
+    "a",
+    "/training",
+    "GET",
+    undefined,
+    409,
+    headers,
+  );
+
+  await call(
+    "a",
+    "/training",
+    "POST",
+    { id: "lesson:opening" },
+    409,
+    headers,
+  );
+
+  assert.deepEqual(
+    (await call("a", "/training")).completed,
+    [],
+  );
+});
+
+test("TB-017 accepts a correctly encoded account identifier", async (t) => {
+  const { call } = fixture(t);
+
+  const user = "account:a/b@example.com";
+
+  const headers = trainingAccountHeader(user);
+
+  assert.notEqual(
+    headers["X-Training-User"],
+    user,
+  );
+
+  const result = await call(
+    user,
+    "/training",
+    "POST",
+    { id: "lesson:opening" },
+    200,
+    headers,
+  );
+
+  assert.deepEqual(result.completed, [
+    "lesson:opening",
+  ]);
+
+  const restored = await call(
+    user,
+    "/training",
+    "GET",
+    undefined,
+    200,
+    headers,
+  );
+
+  assert.deepEqual(restored.completed, [
+    "lesson:opening",
+  ]);
+});
+
+test("TB-018 stale Account A request cannot modify Account B progress", async (t) => {
+  const { call } = fixture(t);
+
+  const pendingHeaders = trainingAccountHeader("a");
+
+  const pendingBody = {
+    id: "lesson:control-self",
+  };
+
+  await call(
+    "a",
+    "/training",
+    "POST",
+    { id: "lesson:opening" },
+    200,
+    pendingHeaders,
+  );
+
+  await call(
+    "b",
+    "/training",
+    "POST",
+    { id: "lesson:redirect" },
+    200,
+    trainingAccountHeader("b"),
+  );
+
+  // Simulate a stale request after switching from A to B.
+  await call(
+    "b",
+    "/training",
+    "POST",
+    pendingBody,
+    409,
+    pendingHeaders,
+  );
+
+  assert.deepEqual(
+    (await call("a", "/training")).completed,
+    ["lesson:opening"],
+  );
+
+  assert.deepEqual(
+    (await call("b", "/training")).completed,
+    ["lesson:redirect"],
+  );
+
+  // The pending completion can be submitted when A returns.
+  const restored = await call(
+    "a",
+    "/training",
+    "POST",
+    pendingBody,
+    200,
+    pendingHeaders,
+  );
+
+  assert.deepEqual(restored.completed, [
+    "lesson:control-self",
+    "lesson:opening",
+  ]);
+
+  assert.deepEqual(
+    (await call("b", "/training")).completed,
+    ["lesson:redirect"],
+  );
 });

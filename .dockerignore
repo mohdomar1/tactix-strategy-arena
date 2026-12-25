@@ -1,0 +1,15 @@
+.git
+.github
+node_modules
+dist
+dist-lib
+data
+logs
+coverage
+.env
+.env.*
+.openai
+.sites-runtime
+*.sqlite*
+*.db*
+*.log

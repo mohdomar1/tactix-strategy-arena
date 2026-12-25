@@ -68,6 +68,12 @@ await build({
   ],
 });
 await mkdir("dist/.openai", { recursive: true });
-await cp(".openai/hosting.json", "dist/.openai/hosting.json");
+// The private Sites manifest is intentionally ignored by Git.
+try {
+  await cp(".openai/hosting.json", "dist/.openai/hosting.json");
+} catch (error) {
+  if (error.code !== "ENOENT") throw error;
+  console.log("No private Sites manifest: standalone build and unbound Worker only.");
+}
 await cp("drizzle", "dist/.openai/drizzle", { recursive: true });
 console.log("Built standalone browser assets and Sites Worker.");

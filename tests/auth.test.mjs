@@ -370,3 +370,16 @@ test("standalone match stream notifies the opponent after a committed action", a
     await reader.cancel();
   }
 });
+
+test("standalone app rejects framing and deceptive authentication media types", async (t) => {
+  const { call } = await setup(t);
+  const home = await call("/");
+  assert.match(home.headers.get("Content-Security-Policy"), /frame-ancestors 'none'/);
+  for (const contentType of ["text/application/json", "application/jsonp", "text/plain; application/json"]) {
+    const res = await call("/auth/register", "POST", account, null, { "Content-Type": contentType });
+    assert.equal(res.status, 415);
+  }
+  assert.equal((await call("/auth/register", "POST", account, null, {
+    "Content-Type": "application/json; charset=UTF-8",
+  })).status, 201);
+});

@@ -18,6 +18,7 @@ Open **http://127.0.0.1:3000**. A single Node process serves the pages and API. 
 - **Local game.** Choose New match → Local two-player, select a clock, and start. Tab reaches legal controls, arrow keys move through playable cells, and Enter or Space makes a move.
 - **AI and training.** Choose AI practice for four difficulty levels. How to play has ten interactive lessons. Puzzles has seven legal tactical positions and a rotating daily puzzle.
 - **Two online players.** Open Account → Register and choose a username and password. Create a private room. Use a second browser profile and a different account to join by code. For play from different computers, both clients must reach the same running server. See docs/STANDALONE.md.
+- **Training progress.** Expand Training Progress Manager on any lesson or puzzle. Sign in to selectively copy preserved guest, historical or unassigned records to your account. Review the destination, select records and confirm. Existing completions are skipped; source records remain intact. Imported records are saved locally first, then synchronized; use Sync pending uploads to retry. Interrupted entries can be explicitly recovered to unassigned storage, never directly to an account.
 - **Review.** Open Match history after a game ends. Step through the replay and analyze a position. Participants can create a read-only spectator link during a game and share a replay after it ends.
 - **Offline.** Open the application once online and allow the service worker to finish installing. Local matches, AI, puzzles and lessons work from the cached app. Browser installation is available where the browser supports it.
 
@@ -42,3 +43,9 @@ Tests use temporary databases. To understand the project, start with the move wa
 | server/local.mjs, server/sqlite.mjs | Standalone accounts, HTTP, SSE and SQLite |
 | server/worker.mjs | Sites identity and D1 adapter |
 | scripts/build.mjs | Browser, offline and hosted build outputs |
+
+## Release and deployment checks
+
+Training persistence uses origin-scoped Web Locks (HTTPS or localhost) to coordinate upgraded browser tabs; close older tabs before updating.
+
+See [release verification](docs/RELEASE-CANDIDATE.md) for current automated and browser evidence, remaining acceptance checks, and optional CI/container usage. The older verification documents describe the original build; the release verification supersedes its test counts.

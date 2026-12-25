@@ -160,7 +160,7 @@ async function staticFile(directory, path, method) {
         "Content-Length": String(info.size),
         "Cache-Control": "no-cache",
         "Content-Security-Policy":
-          "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'",
+          "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'none'",
       },
     });
   } catch (e) {
@@ -262,7 +262,7 @@ export async function createLocalApplication(options = {}) {
     if (!["/auth/register", "/auth/login"].includes(path))
       return reply({ error: "Route not found." }, 404);
     limit("auth:" + ip, 30);
-    if (!req.headers.get("Content-Type")?.includes("application/json"))
+    if (req.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/json")
       return reply({ error: "Use a JSON request." }, 415);
     let fields;
     try {

@@ -31,6 +31,7 @@ let cleanup: (() => void) | undefined,
   reviewHint = "",
   record: Parameters<typeof replay>[1] | null = null;
 let seenOutcome: unknown = null;
+let preferencesRevision = 0;
 const prefs: Preferences = { theme: "dark", sound: false, motion: true };
 function assignPrefs(value: Partial<Preferences> | null) {
   if (!value) return;
@@ -451,6 +452,7 @@ root.addEventListener("change", (event) => {
     prefs.sound = el.checked;
   if (el instanceof HTMLInputElement && el.id === "motion")
     prefs.motion = el.checked;
+  preferencesRevision++;
   applyPrefs();
   try {
     localStorage.setItem("tactix.settings", JSON.stringify(prefs));
@@ -469,11 +471,12 @@ root.addEventListener("change", (event) => {
     .catch(() => {});
 });
 function restoreAccountPreferences(epoch: number) {
+  const revision = preferencesRevision;
   void fetch("/api/me", { cache: "no-store" })
     .then(async (response) => {
       if (!response.ok) return;
       const data = await response.json();
-      if (epoch !== routeEpoch || !data.profile?.preferences) return;
+      if (epoch !== routeEpoch || revision !== preferencesRevision || !data.profile?.preferences) return;
       // Never overwrite an edit from this visit while a slow request is in flight.
       if (
         root.contains(document.activeElement) &&
@@ -635,20 +638,25 @@ async function render() {
     else done?.();
     return;
   }
+  // Ignore late community responses after the user has navigated away.
+  const current = () => epoch === routeEpoch;
   const ctx = {
-    go,
+    go(page: string) { if (current()) go(page); },
     icon,
-    notify,
-    signedOut,
+    notify(message: string) { if (current()) notify(message); },
+    signedOut() { if (current()) signedOut(); },
     startLocal(mode: "local" | "ai", level: number, minutes: number) {
+      if (!current()) return;
       match.start(mode, level, minutes);
       go("arena");
     },
     openOnline(snapshot: Snapshot) {
+      if (!current()) return;
       match.openOnline(snapshot);
       go("arena");
     },
     openReplay(r: Parameters<typeof replay>[1]) {
+      if (!current()) return;
       record = r;
       go("analysis");
     },
@@ -662,7 +670,9 @@ async function render() {
   else done?.();
 }
 function updatePage() {
+  const expectedEpoch = routeEpoch + 1;
   void render().catch((error) => {
+    if (expectedEpoch !== routeEpoch) return;
     root.innerHTML =
       '<section class="panel"><h2>Unable to open this screen</h2><p role="alert"></p><a class="action" href="#arena">Back to arena</a></section>';
     root.querySelector("p")!.textContent =

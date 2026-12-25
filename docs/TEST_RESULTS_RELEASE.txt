@@ -1,0 +1,36 @@
+TACTIX release verification — cross-tab hardening
+Node v24.24.0, npm 11.21.3
+Previous candidate: 478/478 Node tests; user reported 14/14 Windows browser groups and zero npm audit findings after dependency updates.
+Updated dependency baseline: 478/478 Node tests passed.
+Final: npm ci (updated baseline), typecheck, lint, build passed.
+
+✔ daily challenge uses a stable UTC date and rotates through all seven puzzles (0.282879ms)
+ℹ tests 482
+ℹ suites 0
+ℹ pass 482
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2607.581712
+
+PASS guest completion and account import isolation
+PASS selective confirmed import, server synchronization, source and board preservation
+PASS duplicates, select all, clear and cancel
+PASS journal recovery remains unassigned
+PASS stale-account rejection and new-account review
+PASS historical import and authenticated reload durability
+PASS unknown identity protection and reconnect recovery
+PASS collapsed selection reset, responsive layout, keyboard, route cleanup and no page errors
+PASS local match, alternation, undo/redo, reload, result modal and replay
+PASS AI responds to a legal move in the browser
+PASS Positional Control preserves the opponent marking turn
+PASS core route smoke checks without browser exceptions
+PASS two independent authenticated browsers: private room, reciprocal moves, refresh and resignation
+PASS service worker offline reload, local gameplay and safe unassigned training completion
+PASS cross-tab simultaneous imports retain both records and original source
+PASS two-tab journal staging, completion preservation and active recovery exclusion
+PASS cross-tab synchronization preserves the union and drains pending records
+PASS exclusive cross-tab recovery cannot double-consume or attribute records
+
+Windows RC2 and integration verification: npm ci, typecheck, lint, build, 482 automated tests, 18 browser regression groups and npm audit (0 vulnerabilities) passed. Docker and GitHub CI remain unverified.
