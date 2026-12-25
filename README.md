@@ -2,6 +2,20 @@
 
 Every Move Matters. TACTIX is a nine-sector strategy game where the owner of a closed target sector can direct the next player. The opening screen is a playable AI drill built from fourteen legal moves. Choose **New match** to play from an empty board.
 
+## Play Online
+
+**Live website:** https://tactixgg.onrender.com
+
+**Version:** v1.3.0
+
+TACTIX is hosted on Render with Turso/libSQL cloud persistence for accounts,
+training progress, online matches and match history.
+
+Local standalone SQLite operation remains supported.
+
+The public service uses free-tier hosting and may experience cold starts
+or temporary availability and resource limitations.
+
 ## Run on Windows
 
 Install Node.js 24.12 or later in the 24.x series, with npm 10 or 11. Extract the ZIP. In VS Code, open the TACTIX folder that contains package.json. Run in PowerShell:
@@ -41,6 +55,7 @@ Tests use temporary databases. To understand the project, start with the move wa
 | client/practice.ts, client/community.ts | Training, replays, accounts and multiplayer screens |
 | server/service.ts | Authoritative match state and result settlement |
 | server/local.mjs, server/sqlite.mjs | Standalone accounts, HTTP, SSE and SQLite |
+| server/turso.mjs | Optional remote libSQL persistence and migrations |
 | server/worker.mjs | Sites identity and D1 adapter |
 | scripts/build.mjs | Browser, offline and hosted build outputs |
 
@@ -48,4 +63,4 @@ Tests use temporary databases. To understand the project, start with the move wa
 
 Training persistence uses origin-scoped Web Locks (HTTPS or localhost) to coordinate upgraded browser tabs; close older tabs before updating.
 
-See [release verification](docs/RELEASE-CANDIDATE.md) for current automated and browser evidence, remaining acceptance checks, and optional CI/container usage. The older verification documents describe the original build; the release verification supersedes its test counts.
+See [v1.3.0 release verification](docs/RELEASE-v1.3.0.md) and [cloud persistence](docs/CLOUD-PERSISTENCE.md) for current deployment details. The [v1.2.0 release record](docs/RELEASE-CANDIDATE.md) is retained for historical reference.
